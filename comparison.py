@@ -4,8 +4,9 @@ _STATS    = ["MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "PF"]
 _PER36    = ["PTS", "REB", "AST"]
 _ADV_INT  = ["POSS", "TSA"]
 _ADV      = ["FG%", "eFG%", "TS%", "3P%", "FT%", "USG%"]
-_TM_STATS = ["Tm_PTS", "Tm_AST", "Tm_TOV", "Opp_PTS", "+/-"]
-_PER100   = ["PTS/100", "REB/100", "AST/100", "Tm_PTS/100", "Opp_PTS/100", "Net Rtg"]
+_TM_STATS  = ["Tm_PTS", "Tm_AST", "Tm_TOV", "Opp_PTS", "+/-"]
+_TM_SHOOT  = ["Tm_TSA", "Tm_FG%", "Tm_eFG%", "Tm_TS%", "Tm_3P%", "Tm_FT%"]
+_PER100    = ["PTS/100", "REB/100", "AST/100", "Tm_PTS/100", "Opp_PTS/100", "Net Rtg"]
 
 
 def _find_player(box_df: pd.DataFrame, name_token: str):
@@ -27,9 +28,10 @@ def _team_totals(box_df: pd.DataFrame, team: str) -> dict:
         return {}
     result = {col: int(tm[col].sum()) for col in ["AST", "TOV", "REB", "STL", "BLK"]
               if col in tm.columns}
-    for col in ("POSS", "Tm_PTS"):
+    for col in ("POSS", "Tm_PTS", "Tm_TSA", "Tm_FG%", "Tm_3P%", "Tm_FT%", "Tm_eFG%", "Tm_TS%"):
         if col in tm.columns:
-            result[col] = int(tm[col].iloc[0])
+            val = tm[col].iloc[0]
+            result[col] = val if pd.isna(val) else (int(val) if col in ("POSS", "Tm_PTS", "Tm_TSA") else round(float(val), 1))
     if "MIN" in tm.columns:
         result["MIN"] = round(float(tm["MIN"].sum()) / 5, 1)
     return result
@@ -102,6 +104,8 @@ def _player_splits(player: str, box_scores: dict, scenarios: list[tuple[str, str
             entry["Tm_TOV"]      = tm.get("TOV", None)
             entry["Opp_PTS"]     = opp_pts
             entry["+/-"]         = pm
+            for col in _TM_SHOOT:
+                entry[col] = tm.get(col, None)
             entry["PTS/100"]     = None
             entry["REB/100"]     = None
             entry["AST/100"]     = None
@@ -130,6 +134,8 @@ def _player_splits(player: str, box_scores: dict, scenarios: list[tuple[str, str
             entry["Tm_TOV"]      = tm.get("TOV", None)
             entry["Opp_PTS"]     = opp_pts
             entry["+/-"]         = pm
+            for col in _TM_SHOOT:
+                entry[col] = tm.get(col, None)
             entry["PTS/100"]     = _per100(int(row.get("PTS", 0) or 0), poss)
             entry["REB/100"]     = _per100(int(row.get("REB", 0) or 0), poss)
             entry["AST/100"]     = _per100(int(row.get("AST", 0) or 0), poss)
@@ -169,6 +175,7 @@ def build_comparison(
                    "PTS/36", "REB/36", "AST/36"]
     advanced    = ["POSS", "TSA", "FG%", "eFG%", "TS%", "3P%", "FT%", "USG%"]
     team_per100 = ["Tm_PTS", "Tm_AST", "Tm_TOV", "Opp_PTS", "+/-",
+                   "Tm_TSA", "Tm_FG%", "Tm_eFG%", "Tm_TS%", "Tm_3P%", "Tm_FT%",
                    "PTS/100", "REB/100", "AST/100", "Tm_PTS/100", "Opp_PTS/100", "Net Rtg"]
 
     sep = "=" * 110

@@ -7,7 +7,7 @@ import comparison
 
 player1 = 'Wembanyama'
 player2 = 'Gilgeous-Alexander'
-game_id = '0042500314'
+game_id = '0042500313'
 
 play_by_play = pbp.get_pbp(game_id)
 home_team, away_team = pbp.infer_home_away(play_by_play)
@@ -15,12 +15,10 @@ print(f"Home: {home_team}  Away: {away_team}")
 df = track_lineups.track_lineups(play_by_play, home_team, away_team)
 
 # --- output directory ---
-out_dir = os.path.join(
-    "output",
-    f"{game_id}_{home_team}_vs_{away_team}",
-)
+out_dir = os.path.join("output", game_id)
 box_dir = os.path.join(out_dir, "box_scores")
 os.makedirs(box_dir, exist_ok=True)
+df.to_csv(os.path.join(out_dir, "pbp.csv"), index=False)
 
 # --- filter all scenarios ---
 p1_on,  p1_off  = on_off.filter_pbp(df,    player1)

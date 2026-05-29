@@ -362,7 +362,11 @@ def build_box_score(df: pd.DataFrame, home_team: str, away_team: str, full_df: p
     # Raw team POSS counts: separate pass over df counting every FGA, FT trip,
     # TOV (including team turnovers), and OREB (including team rebounds) so that
     # the possession formula isn't limited to lineup-tracked players.
-    raw_poss: dict[str, dict] = defaultdict(lambda: {"FGA": 0, "FT_TRIPS": 0, "TOV": 0, "OREB": 0, "PTS": 0})
+    raw_poss: dict[str, dict] = defaultdict(lambda: {
+        "FGA": 0, "FGM": 0, "3PA": 0, "3PM": 0,
+        "FTA": 0, "FTM": 0, "FT_TRIPS": 0,
+        "TOV": 0, "OREB": 0, "PTS": 0,
+    })
     _rp_last_pid  = None
     _rp_last_time = None
     for _, row in df.iterrows():
@@ -376,14 +380,21 @@ def build_box_score(df: pd.DataFrame, home_team: str, away_team: str, full_df: p
         if not _team:
             continue
         if _action in ("Made Shot", "Missed Shot") and not _is_team_row(row):
+            _is_three = "3PT" in _desc
             raw_poss[_team]["FGA"] += 1
+            if _is_three:
+                raw_poss[_team]["3PA"] += 1
             if _action == "Made Shot":
-                _is_three = "3PT" in _desc
+                raw_poss[_team]["FGM"] += 1
                 raw_poss[_team]["PTS"] += 3 if _is_three else 2
+                if _is_three:
+                    raw_poss[_team]["3PM"] += 1
                 _rp_last_pid  = _pid
                 _rp_last_time = _rtime
         elif _action == "Free Throw" and not _is_team_row(row):
+            raw_poss[_team]["FTA"] += 1
             if not _desc.upper().startswith("MISS"):
+                raw_poss[_team]["FTM"] += 1
                 raw_poss[_team]["PTS"] += 1
             ft_m = RE_FT_SUB.search(_sub)
             if ft_m and int(ft_m.group(1)) == int(ft_m.group(2)):
@@ -449,6 +460,14 @@ def build_box_score(df: pd.DataFrame, home_team: str, away_team: str, full_df: p
         team_poss  = rp["FGA"] + rp["FT_TRIPS"] + rp["TOV"] - rp["OREB"]
         team_min_s = tm["MIN_seconds"]
 
+        # Team shooting (use 0.44 * FTA as standard NBA TS% denominator approximation)
+        tm_tsa   = rp["FGA"] + 0.44 * rp["FTA"]
+        tm_fg    = _pct(rp["FGM"], rp["FGA"])
+        tm_3p    = _pct(rp["3PM"], rp["3PA"])
+        tm_ft    = _pct(rp["FTM"], rp["FTA"])
+        tm_efg   = _pct(rp["FGM"] + 0.5 * rp["3PM"], rp["FGA"])
+        tm_ts    = _pct(rp["PTS"], 2 * tm_tsa)
+
 
         # USG% denominator uses lineup-tracked totals only (consistent with MIN).
         player_poss_used = fga + ft_trips + tov
@@ -478,6 +497,12 @@ def build_box_score(df: pd.DataFrame, home_team: str, away_team: str, full_df: p
             "USG%":    usg,
             "POSS":    round(team_poss),
             "Tm_PTS":  rp["PTS"],
+            "Tm_TSA":  tm_tsa,
+            "Tm_FG%":  tm_fg,
+            "Tm_3P%":  tm_3p,
+            "Tm_FT%":  tm_ft,
+            "Tm_eFG%": tm_efg,
+            "Tm_TS%":  tm_ts,
         })
 
     box = pd.DataFrame(rows)
